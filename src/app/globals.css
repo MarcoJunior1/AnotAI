@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+
+    /* Marca: #6B35C8 · #8C5CE8 · #F4F0FA · #FFFFFF · #24212B */
+    --background: 0 0% 100%;
+    --foreground: 258 13% 15%;
+    --surface: 264 50% 96%;
+    --card: 0 0% 100%;
+    --primary: 266 58% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 261 75% 64%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 258 14% 95%;
+    --muted-foreground: 258 7% 42%;
+    --border: 258 20% 90%;
+    --ring: 266 58% 50%;
+    --destructive: 0 72% 46%;
+  }
+
+  .dark {
+    --background: 258 18% 9%;
+    --foreground: 264 25% 95%;
+    --surface: 258 16% 13%;
+    --card: 258 15% 11.5%;
+    --primary: 261 75% 66%;
+    --primary-foreground: 258 30% 8%;
+    --secondary: 266 58% 50%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 258 12% 16%;
+    --muted-foreground: 258 8% 66%;
+    --border: 258 12% 21%;
+    --ring: 261 75% 66%;
+    --destructive: 0 72% 60%;
+  }
+
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1, h2, h3 { @apply font-display; letter-spacing: -0.015em; }
+  :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer utilities {
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+}
