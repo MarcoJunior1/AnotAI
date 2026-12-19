@@ -20,7 +20,7 @@ export interface Member {
   user_id: string;
   role: WorkspaceRole;
   joined_at: string;
-  profile: Pick<Profile, "display_name" | "avatar_url"> | null;
+  profile: Pick<Profile, "display_name" | "avatar_url" | "last_visited"> | null;
 }
 
 export interface ActivityItem {

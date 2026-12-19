@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Activity, BookOpen, Compass, Users } from "lucide-react";
+import { Activity, BookOpen, Compass, GraduationCap, NotebookPen, Users } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { courseProgress, getLibraryTree, getRecentDocuments } from "@/lib/data/library";
 import { describeActivity } from "@/lib/data/activity-labels";
-import { getActiveWorkspace, getMembers, getProfile, getRecentActivity } from "@/lib/data/workspace";
+import { getActiveWorkspace, getCurrentUser, getMembers, getProfile, getRecentActivity } from "@/lib/data/workspace";
 import { relativeTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Início" };
@@ -20,17 +22,22 @@ function greeting(timezone: string) {
 }
 
 export default async function DashboardPage() {
-  const [profile, active] = await Promise.all([getProfile(), getActiveWorkspace()]);
-  if (!profile || !active) return null;
-  const [members, activity] = await Promise.all([
+  const [user, profile, active] = await Promise.all([getCurrentUser(), getProfile(), getActiveWorkspace()]);
+  if (!user || !profile || !active) return null;
+  const [members, activity, tree, recentDocs] = await Promise.all([
     getMembers(active.workspace.id),
     getRecentActivity(active.workspace.id),
+    getLibraryTree(active.workspace.id, user.id),
+    getRecentDocuments(active.workspace.id, 5),
   ]);
+  const inProgress = tree.courses.filter((c) => c.status === "in_progress");
 
   const firstName = profile.display_name.split(" ")[0];
+  // Cada pessoa vê onde ela parou e onde quem estuda com ela parou
   const resumes = members
-    .map((m) => ({ member: m, last: (m.user_id === profile.id ? profile.last_visited : null) }))
-    .filter((r) => r.last);
+    .map((m) => ({ member: m, last: m.profile?.last_visited ?? null }))
+    .filter((r) => r.last)
+    .sort((a, b) => (a.member.user_id === profile.id ? -1 : b.member.user_id === profile.id ? 1 : 0));
   const nameById = new Map(members.map((m) => [m.user_id, m.profile?.display_name ?? "Alguém"]));
 
   return (
@@ -48,19 +55,72 @@ export default async function DashboardPage() {
           <ul className="space-y-2">
             {resumes.map(({ member, last }) => (
               <li key={member.user_id}>
-                <Link href={last!.href} className="flex items-center justify-between rounded-md bg-card px-4 py-3 text-sm transition-colors hover:bg-muted">
-                  <span className="font-medium">{last!.title}</span>
-                  <span className="text-muted-foreground">{relativeTime(last!.at)}</span>
+                <Link href={last!.href} className="flex items-center justify-between gap-4 rounded-md bg-card px-4 py-3 text-sm transition-colors hover:bg-muted">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{last!.title}</span>
+                    <span className="block text-muted-foreground">
+                      {member.user_id === profile.id ? "Você" : nameById.get(member.user_id)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-muted-foreground">{relativeTime(last!.at)}</span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
           <EmptyState icon={BookOpen} title="Nada em andamento por aqui" className="border-border bg-card">
-            Quando a biblioteca de cursos estiver disponível (próxima etapa), o último curso, aula ou documento que você abrir aparecerá aqui.
+            O último curso, disciplina, aula ou anotação que você abrir aparecerá aqui. Comece criando um curso na{" "}
+            <Link href="/biblioteca" className="text-primary underline-offset-4 hover:underline">Biblioteca</Link>.
           </EmptyState>
         )}
       </section>
+
+      {(inProgress.length > 0 || recentDocs.length > 0) && (
+        <div className="grid gap-8 lg:grid-cols-2">
+          <section aria-labelledby="andamento">
+            <h2 id="andamento" className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <GraduationCap className="size-5 text-primary dark:text-secondary" /> Cursos em andamento
+            </h2>
+            {inProgress.length ? (
+              <ul className="space-y-3">
+                {inProgress.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/biblioteca/cursos/${c.id}`} className="block space-y-2 rounded-lg border p-4 transition-colors hover:border-primary/50">
+                      <p className="font-medium">{c.title}</p>
+                      <ProgressBar progress={courseProgress(tree, c.id)} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhum curso com status “Em andamento”.</p>
+            )}
+          </section>
+
+          <section aria-labelledby="recentes">
+            <h2 id="recentes" className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <NotebookPen className="size-5 text-primary dark:text-secondary" /> Anotações recentes
+            </h2>
+            {recentDocs.length ? (
+              <ul className="divide-y rounded-lg border">
+                {recentDocs.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`/documentos/${d.id}`} className="flex items-center justify-between gap-4 px-4 py-3 text-sm hover:bg-muted/50">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{d.title}</span>
+                        {d.lesson_title && <span className="block truncate text-muted-foreground">{d.lesson_title}</span>}
+                      </span>
+                      <time dateTime={d.updated_at} className="shrink-0 text-muted-foreground">{relativeTime(d.updated_at)}</time>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">As anotações que vocês criarem aparecem aqui.</p>
+            )}
+          </section>
+        </div>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-labelledby="atividade">

@@ -43,7 +43,7 @@ export async function getMembers(workspaceId: string): Promise<Member[]> {
     .order("joined_at", { ascending: true });
   const ids = (members ?? []).map((m) => m.user_id);
   const { data: profiles } = ids.length
-    ? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", ids)
+    ? await supabase.from("profiles").select("id, display_name, avatar_url, last_visited").in("id", ids)
     : { data: [] };
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
   return (members ?? []).map((m) => ({

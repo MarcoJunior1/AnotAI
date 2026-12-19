@@ -55,3 +55,40 @@
 @layer utilities {
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* Editor de anotações (Tiptap) */
+@layer components {
+  .note-prose { @apply min-h-[50dvh] pb-32 text-[15px] leading-7; }
+  .note-prose > * + * { @apply mt-3; }
+  .note-prose h1 { @apply mt-8 text-3xl font-semibold; }
+  .note-prose h2 { @apply mt-6 text-2xl font-semibold; }
+  .note-prose h3 { @apply mt-5 text-xl font-semibold; }
+  .note-prose ul { @apply list-disc pl-6; }
+  .note-prose ol { @apply list-decimal pl-6; }
+  .note-prose li > p { @apply my-0; }
+  .note-prose a { @apply text-primary underline underline-offset-4; }
+  .note-prose blockquote { @apply border-l-2 border-primary/50 pl-4 text-muted-foreground; }
+  .note-prose hr { @apply my-6 border-border; }
+  .note-prose code { @apply rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[0.9em]; }
+  .note-prose pre { @apply overflow-x-auto rounded-lg bg-foreground p-4 font-mono text-sm text-background; }
+  .note-prose pre code { @apply bg-transparent p-0 text-inherit; }
+  .note-prose ul[data-type="taskList"] { @apply list-none pl-0; }
+  .note-prose ul[data-type="taskList"] li { @apply flex items-start gap-2; }
+  .note-prose ul[data-type="taskList"] li > label { @apply mt-1.5 select-none; }
+  .note-prose ul[data-type="taskList"] li > div { @apply flex-1; }
+  .note-prose ul[data-type="taskList"] li[data-checked="true"] > div { @apply text-muted-foreground line-through; }
+  .note-prose table { @apply w-full border-collapse overflow-hidden rounded-md; }
+  .note-prose th, .note-prose td { @apply min-w-16 border px-3 py-2 align-top; }
+  .note-prose th { @apply bg-surface text-left font-semibold; }
+  .note-prose .selectedCell { @apply bg-primary/10; }
+  .note-prose .callout { @apply rounded-lg border-l-4 border-primary bg-surface px-4 py-3; }
+  .note-prose p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder); @apply pointer-events-none float-left h-0 text-muted-foreground/60;
+  }
+  /* realce de sintaxe (lowlight/highlight.js) */
+  .hljs-comment, .hljs-quote { color: #9a93a8; }
+  .hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: #c4a6ff; }
+  .hljs-string, .hljs-attr, .hljs-addition { color: #9be7b0; }
+  .hljs-number, .hljs-literal, .hljs-title, .hljs-name { color: #ffcf8a; }
+  .hljs-variable, .hljs-template-variable, .hljs-deletion { color: #ff9eae; }
+}
