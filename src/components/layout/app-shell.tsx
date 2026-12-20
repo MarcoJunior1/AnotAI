@@ -9,15 +9,20 @@ import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useUnreadNotifications } from "@/components/notifications/use-unread";
 import { NAV_ITEMS } from "./nav";
 
 interface Props {
   user: { name: string; avatarUrl: string | null };
   workspaceName: string;
+  userId: string;
+  workspaceId: string;
+  initialUnread: number;
   children: React.ReactNode;
 }
 
-export function AppShell({ user, workspaceName, children }: Props) {
+export function AppShell({ user, workspaceName, userId, workspaceId, initialUnread, children }: Props) {
+  const unread = useUnreadNotifications(userId, workspaceId, initialUnread);
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -70,7 +75,7 @@ export function AppShell({ user, workspaceName, children }: Props) {
         )}
 
         <nav className="flex-1 space-y-1 px-3" aria-label="Principal">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+          {NAV_ITEMS.map(({ href, label, icon: Icon, badge }) => (
             <Link
               key={href}
               href={href}
@@ -82,8 +87,12 @@ export function AppShell({ user, workspaceName, children }: Props) {
                 isActive(href) ? "bg-card text-primary shadow-[inset_2px_0_0_hsl(var(--primary))] dark:text-secondary" : "text-muted-foreground hover:bg-card hover:text-foreground",
               )}
             >
-              <Icon className="size-[18px] shrink-0" />
+              <span className="relative shrink-0">
+                <Icon className="size-[18px]" />
+                {badge && unread > 0 && collapsed && <Dot />}
+              </span>
               {!collapsed && label}
+              {!collapsed && badge && unread > 0 && <Count n={unread} />}
             </Link>
           ))}
         </nav>
@@ -109,22 +118,38 @@ export function AppShell({ user, workspaceName, children }: Props) {
           aria-label="Principal"
           className="pb-safe fixed inset-x-0 bottom-0 z-20 flex border-t bg-background/95 backdrop-blur md:hidden"
         >
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+          {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon, badge }) => (
             <Link
               key={href}
               href={href}
               aria-current={isActive(href) ? "page" : undefined}
+              aria-label={badge && unread > 0 ? `${label}, ${unread} não lidas` : label}
               className={cn(
                 "flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium",
                 isActive(href) ? "text-primary dark:text-secondary" : "text-muted-foreground",
               )}
             >
-              <Icon className="size-5" />
-              {label}
+              <span className="relative">
+                <Icon className="size-5" />
+                {badge && unread > 0 && <Dot />}
+              </span>
+              {shortLabel ?? label}
             </Link>
           ))}
         </nav>
       </div>
     </div>
+  );
+}
+
+function Dot() {
+  return <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-background" />;
+}
+
+function Count({ n }: { n: number }) {
+  return (
+    <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground" aria-label={`${n} não lidas`}>
+      {n > 99 ? "99+" : n}
+    </span>
   );
 }

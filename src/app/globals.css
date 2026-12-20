@@ -85,6 +85,15 @@
   .note-prose p.is-editor-empty:first-child::before {
     content: attr(data-placeholder); @apply pointer-events-none float-left h-0 text-muted-foreground/60;
   }
+  /* cursores de quem edita junto (CollaborationCaret) */
+  .note-prose .collaboration-carets__caret {
+    @apply relative -mx-px break-normal border-x;
+    pointer-events: none; word-break: normal;
+  }
+  .note-prose .collaboration-carets__label {
+    @apply absolute -top-[1.4em] -left-px select-none whitespace-nowrap rounded-sm rounded-bl-none px-1.5 py-px text-[11px] font-medium leading-4 text-white;
+    pointer-events: none;
+  }
   /* realce de sintaxe (lowlight/highlight.js) */
   .hljs-comment, .hljs-quote { color: #9a93a8; }
   .hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: #c4a6ff; }

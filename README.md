@@ -2,7 +2,7 @@
 
 Plataforma web privada de estudos colaborativos: cursos, anotações conectadas, tarefas, calendário e um tutor de IA por disciplina.
 
-> **Estado atual: Etapa 1 (Fundação) concluída · Etapa 2 (Biblioteca) em andamento** — veja o checklist no fim.
+> **Estado atual: Etapas 1 e 3 concluídas · Etapa 2 (Biblioteca) com pendências listadas abaixo.**
 
 ## Stack
 
@@ -13,13 +13,14 @@ Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS · Supabase (A
 ### 1. Banco de dados (Supabase)
 
 1. Abra o projeto no painel do Supabase → **SQL Editor**.
-2. Execute `supabase/migrations/20261219000100_foundation.sql` e, em seguida, `supabase/migrations/20261219000200_table_grants.sql` (a segunda é idempotente) e depois `supabase/migrations/20261219000300_library.sql` (Etapa 2: biblioteca, documentos, materiais e bucket `materials`).
+2. Execute `supabase/migrations/20261219000100_foundation.sql` e, em seguida, `supabase/migrations/20261219000200_table_grants.sql` (a segunda é idempotente) depois `supabase/migrations/20261219000300_library.sql` (Etapa 2: biblioteca, documentos, materiais e bucket `materials`) e, por fim, `supabase/migrations/20261219000400_collaboration.sql` (Etapa 3: edição simultânea, versões, comentários, notificações e canais Realtime privados).
    (Alternativa com a CLI: `supabase link --project-ref cgxzjmppihmvcgbeqftc` e `supabase db push`.)
-3. Execute `supabase/tests/rls_foundation.sql` e `supabase/tests/rls_library.sql` — devem terminar com *"RLS da Etapa 1/2: todas as verificações passaram"*. (Ambos rodam em transação com ROLLBACK.)
-4. **Authentication → URL Configuration**:
+3. Execute `supabase/tests/rls_foundation.sql`, `supabase/tests/rls_library.sql` e `supabase/tests/rls_collab.sql` — devem terminar com *"RLS da Etapa 1/2/3: todas as verificações passaram"*. (Ambos rodam em transação com ROLLBACK.)
+4. **Realtime (obrigatório para a Etapa 3)**: em **Project Settings → Realtime → Realtime settings**, **desative _Allow public access_**. Os canais de edição são privados e protegidos por RLS (`realtime.messages`); com o acesso público ligado, alguém com a chave publicável poderia entrar em canais públicos de mesmo nome.
+5. **Authentication → URL Configuration**:
    - *Site URL*: a URL do app na Vercel (ex.: `https://anotai.vercel.app`).
    - *Redirect URLs*: adicione `https://SEU-APP.vercel.app/**` e `http://localhost:3000/**`.
-5. (Opcional, para começar mais rápido) **Authentication → Providers → Email**: desative *Confirm email* enquanto testa. Em produção, mantenha ativado.
+6. (Opcional, para começar mais rápido) **Authentication → Providers → Email**: desative *Confirm email* enquanto testa. Em produção, mantenha ativado.
 
 ### 2. Variáveis de ambiente
 
@@ -56,6 +57,8 @@ src/
     supabase/     clientes browser/server e middleware de sessão
     data/         camada de acesso a dados (server)
     validations/  schemas Zod
+    collab/       provider Yjs sobre Supabase (+ testes)
+    realtime.ts   canais postgres_changes com nome único
     position.ts   ordenação fracionária (arrastar e soltar)
 supabase/
   migrations/     SQL versionado
@@ -81,6 +84,29 @@ Ainda **não** feito nesta etapa: imagens/vídeo/PDF/fórmulas dentro do editor,
 mover aula entre unidades, capa do curso, restaurar itens excluídos pela interface (hoje só via banco), duração do vídeo
 do YouTube (exige `YOUTUBE_API_KEY`). Edição simultânea em tempo real, comentários e histórico de versões são a Etapa 3.
 
+## Etapa 3 — Colaboração: situação
+
+Pronto:
+
+- **Edição simultânea** (Yjs + Tiptap): cursores e seleção coloridos por pessoa, avatares de quem está no documento, título sincronizado, desfazer/refazer só das próprias alterações. O estado é um **log append-only** em `document_updates`; cada cliente só acrescenta, então uma gravação nunca sobrescreve a de outra pessoa. O Realtime Broadcast dá a baixa latência; o log dá a durabilidade e a recuperação ao reconectar. Falhas de gravação ficam pendentes e são reenviadas; o log é compactado automaticamente.
+- **Projeção do conteúdo** (`documents.content` / `content_text`) mantida por quem edita (`sync_document_content`), para busca, IA e prévias. Documentos da Etapa 2 são convertidos para Yjs na primeira abertura (com trava no banco contra duplicação).
+- **Comentários em trechos** (e gerais): threads com respostas, menções com `@`, resolver/reabrir, editar/excluir o próprio, realce no texto, tempo real. Links de notificação abrem a thread.
+- **Histórico de versões**: automáticas (no máx. 1 a cada 10 min, até 100), manuais com nome, prévia e **restaurar** (antes de restaurar, o estado atual é guardado; nada é perdido).
+- **Notificações**: nova anotação, novo material, comentário, resposta, menção e entrada no espaço; contador em tempo real, aviso na tela, central em `/notificacoes`.
+- **Atividade**: feed compartilhado em `/atividade` (filtros por pessoa e tipo, paginação por cursor, ao vivo) e no dashboard; edições entram no feed no máximo 1 vez a cada 30 min por pessoa/documento.
+- Listas da biblioteca atualizam sozinhas quando outra pessoa cria ou remove itens.
+
+Testes: `supabase/tests/rls_collab.sql` (RLS, RPCs, notificações, canais) e `npm test` (provider com backend simulado: semeadura concorrente, convergência, falha de gravação, queda do Realtime, compactação; e integração Tiptap/Yjs).
+
+Limitações conhecidas:
+
+- Uma atualização/estado Yjs acima de ~1,5 MB (2 milhões de caracteres em base64) é recusada pelo banco; não afeta anotações de texto normais.
+- Atualizações maiores que ~150 KB não vão pelo broadcast; os demais as recebem do banco (alguns segundos).
+- Restaurar uma versão substitui o texto inteiro; edições feitas por outra pessoa no mesmo instante podem ser sobrescritas (ficam na versão "antes de restaurar").
+- Reordenar e renomear itens da biblioteca ainda não propagam ao vivo (criar e excluir sim).
+- Notificações não têm preferências por tipo ainda (Etapa de Configurações). A cada nova thread, **todos os outros membros** são avisados.
+- Se a anotação for alterada direto no banco ou por uma operação do servidor (ex.: a IA da Etapa 5), é preciso atualizar também o log Yjs (apagar `document_updates` do documento faz a próxima abertura recomeçar de `documents.content`).
+
 ## Próximas etapas
 
-3 Colaboração · 4 Kanban e calendário · 5 IA (Gemini free tier) · 6 Ofensiva · 7 Refinamento.
+4 Kanban e calendário · 5 IA (Gemini free tier) · 6 Ofensiva · 7 Refinamento.

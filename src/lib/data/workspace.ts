@@ -58,7 +58,7 @@ export async function getRecentActivity(workspaceId: string, limit = 8): Promise
   const supabase = await createClient();
   const { data } = await supabase
     .from("activity_logs")
-    .select("id, action, entity_type, metadata, created_at, actor_id")
+    .select("id, action, entity_type, entity_id, metadata, created_at, actor_id")
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -72,6 +72,7 @@ export async function getRecentActivity(workspaceId: string, limit = 8): Promise
     id: r.id,
     action: r.action,
     entity_type: r.entity_type,
+    entity_id: r.entity_id,
     metadata: (r.metadata ?? {}) as Record<string, unknown>,
     created_at: r.created_at,
     actor: r.actor_id ? (byId.get(r.actor_id) ?? null) : null,

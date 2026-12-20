@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { CreateWorkspace } from "@/components/layout/create-workspace";
+import { getUnreadCount } from "@/lib/data/collab";
 import { getActiveWorkspace, getCurrentUser, getProfile } from "@/lib/data/workspace";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,8 +14,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return <CreateWorkspace defaultName={`Espaço de ${name.split(" ")[0]}`} />;
   }
 
+  const unread = await getUnreadCount(user.id, active.workspace.id);
+
   return (
-    <AppShell user={{ name, avatarUrl: profile?.avatar_url ?? null }} workspaceName={active.workspace.name}>
+    <AppShell
+      user={{ name, avatarUrl: profile?.avatar_url ?? null }} workspaceName={active.workspace.name}
+      userId={user.id} workspaceId={active.workspace.id} initialUnread={unread}
+    >
       {children}
     </AppShell>
   );

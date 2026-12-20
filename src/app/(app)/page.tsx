@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Activity, BookOpen, Compass, GraduationCap, NotebookPen, Users } from "lucide-react";
+import { LiveActivity } from "@/components/activity/live-activity";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { courseProgress, getLibraryTree, getRecentDocuments } from "@/lib/data/library";
-import { describeActivity } from "@/lib/data/activity-labels";
 import { getActiveWorkspace, getCurrentUser, getMembers, getProfile, getRecentActivity } from "@/lib/data/workspace";
 import { relativeTime } from "@/lib/utils";
 
@@ -127,23 +127,13 @@ export default async function DashboardPage() {
           <h2 id="atividade" className="mb-4 flex items-center gap-2 text-lg font-semibold">
             <Activity className="size-5 text-primary dark:text-secondary" /> Atividade recente
           </h2>
-          {activity.length ? (
-            <ol className="divide-y rounded-lg border">
-              {activity.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-                  <span>
-                    <strong className="font-medium">{a.actor?.display_name ?? "Alguém"}</strong>{" "}
-                    {describeActivity(a.action, a.metadata)}
-                  </span>
-                  <time dateTime={a.created_at} className="shrink-0 text-muted-foreground">{relativeTime(a.created_at)}</time>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <EmptyState icon={Activity} title="Sem atividade ainda">
-              Criações, edições e convites feitos por quem estuda aqui aparecem neste histórico.
-            </EmptyState>
-          )}
+          <LiveActivity
+            workspaceId={active.workspace.id} initial={activity}
+            members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Alguém" }))}
+          />
+          <Link href="/atividade" className="mt-3 inline-block text-sm text-primary underline-offset-4 hover:underline dark:text-secondary">
+            Ver toda a atividade
+          </Link>
         </section>
 
         <section aria-labelledby="membros">

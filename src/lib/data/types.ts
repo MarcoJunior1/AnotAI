@@ -27,6 +27,7 @@ export interface ActivityItem {
   id: string;
   action: string;
   entity_type: string;
+  entity_id: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
   actor: { id: string; display_name: string } | null;
