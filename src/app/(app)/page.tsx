@@ -1,10 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Activity, BookOpen, Compass, GraduationCap, NotebookPen, Users } from "lucide-react";
+import { AgendaAndTasks } from "@/components/dashboard/agenda-and-tasks";
 import { LiveActivity } from "@/components/activity/live-activity";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { getUpcoming } from "@/lib/data/calendar";
+import { getMyOpenTasks, getOpenTaskCounts } from "@/lib/data/tasks";
+import { todayIn } from "@/lib/time";
 import { courseProgress, getLibraryTree, getRecentDocuments } from "@/lib/data/library";
 import { getActiveWorkspace, getCurrentUser, getMembers, getProfile, getRecentActivity } from "@/lib/data/workspace";
 import { relativeTime } from "@/lib/utils";
@@ -24,11 +28,15 @@ function greeting(timezone: string) {
 export default async function DashboardPage() {
   const [user, profile, active] = await Promise.all([getCurrentUser(), getProfile(), getActiveWorkspace()]);
   if (!user || !profile || !active) return null;
-  const [members, activity, tree, recentDocs] = await Promise.all([
+  const ws = active.workspace.id;
+  const [members, activity, tree, recentDocs, calls, myTasks, counts] = await Promise.all([
     getMembers(active.workspace.id),
     getRecentActivity(active.workspace.id),
     getLibraryTree(active.workspace.id, user.id),
     getRecentDocuments(active.workspace.id, 5),
+    getUpcoming(ws, { days: 30, limit: 4, types: ["study_call"], participantId: user.id }),
+    getMyOpenTasks(ws, user.id, 5),
+    getOpenTaskCounts(ws, user.id, todayIn(profile.timezone)),
   ]);
   const inProgress = tree.courses.filter((c) => c.status === "in_progress");
 
@@ -74,6 +82,11 @@ export default async function DashboardPage() {
           </EmptyState>
         )}
       </section>
+
+      <AgendaAndTasks
+        calls={calls} tasks={myTasks} overdue={counts.overdue} openCount={counts.open} timezone={profile.timezone}
+        members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Alguém", avatarUrl: m.profile?.avatar_url ?? null }))}
+      />
 
       {(inProgress.length > 0 || recentDocs.length > 0) && (
         <div className="grid gap-8 lg:grid-cols-2">

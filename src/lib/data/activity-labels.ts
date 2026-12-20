@@ -25,6 +25,17 @@ const LABELS: Record<string, (meta: Record<string, unknown>) => string> = {
   "comment.created": (m) => `comentou em ${q(m.title)}`,
   "comment.replied": (m) => `respondeu a um comentário em ${q(m.title)}`,
   "comment.resolved": (m) => `resolveu um comentário em ${q(m.title)}`,
+  "task.created": (m) => `criou a tarefa ${q(m.title)}`,
+  "task.deleted": (m) => `removeu a tarefa ${q(m.title)}`,
+  "task.restored": (m) => `restaurou a tarefa ${q(m.title)}`,
+  "task.moved": (m) => `moveu a tarefa ${q(m.title)}${m.to ? ` para “${String(m.to)}”` : ""}`,
+  "task.completed": (m) => `concluiu a tarefa ${q(m.title)}`,
+  "task.commented": (m) => `comentou na tarefa ${q(m.title)}`,
+  "event.created": (m) => `agendou ${q(m.title)}`,
+  "event.deleted": (m) => `removeu o evento ${q(m.title)}`,
+  "event.restored": (m) => `restaurou o evento ${q(m.title)}`,
+  "event.cancelled": (m) => `cancelou ${q(m.title)}`,
+  "event.occurrence_cancelled": (m) => `cancelou uma ocorrência de ${q(m.title)}`,
   "comment.reopened": (m) => `reabriu um comentário em ${q(m.title)}`,
 };
 
@@ -46,6 +57,8 @@ export function activityHref(a: { action: string; entity_type: string; entity_id
     case "course": return id ? `/biblioteca/cursos/${id}` : null;
     case "discipline": return id ? `/biblioteca/disciplinas/${id}` : null;
     case "lesson": return id ? `/biblioteca/aulas/${id}` : null;
+    case "task": return id ? `/tarefas?tarefa=${id}` : null;
+    case "event": return id ? `/calendario?evento=${id}` : null;
     default: return null;
   }
 }
@@ -56,6 +69,8 @@ export const ACTIVITY_GROUPS = {
   documents: { label: "Anotações", types: ["document"] },
   comments: { label: "Comentários", types: ["comment"] },
   materials: { label: "Materiais", types: ["material"] },
+  tasks: { label: "Tarefas", types: ["task"] },
+  events: { label: "Calendário", types: ["event"] },
   members: { label: "Membros", types: ["workspace"] },
 } as const;
 export type ActivityGroup = keyof typeof ACTIVITY_GROUPS;

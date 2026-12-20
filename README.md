@@ -2,7 +2,7 @@
 
 Plataforma web privada de estudos colaborativos: cursos, anotações conectadas, tarefas, calendário e um tutor de IA por disciplina.
 
-> **Estado atual: Etapas 1 e 3 concluídas · Etapa 2 (Biblioteca) com pendências listadas abaixo.**
+> **Estado atual: Etapas 1, 3 e 4 concluídas · Etapa 2 (Biblioteca) com pendências listadas abaixo.**
 
 ## Stack
 
@@ -13,9 +13,9 @@ Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS · Supabase (A
 ### 1. Banco de dados (Supabase)
 
 1. Abra o projeto no painel do Supabase → **SQL Editor**.
-2. Execute `supabase/migrations/20261219000100_foundation.sql` e, em seguida, `supabase/migrations/20261219000200_table_grants.sql` (a segunda é idempotente) depois `supabase/migrations/20261219000300_library.sql` (Etapa 2: biblioteca, documentos, materiais e bucket `materials`) e, por fim, `supabase/migrations/20261219000400_collaboration.sql` (Etapa 3: edição simultânea, versões, comentários, notificações e canais Realtime privados).
+2. Execute `supabase/migrations/20261219000100_foundation.sql` e, em seguida, `supabase/migrations/20261219000200_table_grants.sql` (a segunda é idempotente) depois `supabase/migrations/20261219000300_library.sql` (Etapa 2: biblioteca, documentos, materiais e bucket `materials`) depois `supabase/migrations/20261219000400_collaboration.sql` (Etapa 3: edição simultânea, versões, comentários, notificações e canais Realtime privados) e, por fim, `supabase/migrations/20261219000500_productivity.sql` (Etapa 4: Kanban, calendário, sessões de foco e lembretes).
    (Alternativa com a CLI: `supabase link --project-ref cgxzjmppihmvcgbeqftc` e `supabase db push`.)
-3. Execute `supabase/tests/rls_foundation.sql`, `supabase/tests/rls_library.sql` e `supabase/tests/rls_collab.sql` — devem terminar com *"RLS da Etapa 1/2/3: todas as verificações passaram"*. (Ambos rodam em transação com ROLLBACK.)
+3. Execute `supabase/tests/rls_foundation.sql`, `rls_library.sql`, `rls_collab.sql` e `rls_productivity.sql` — devem terminar com *"RLS da Etapa 1/2/3/4: todas as verificações passaram"*. (Ambos rodam em transação com ROLLBACK.)
 4. **Realtime (obrigatório para a Etapa 3)**: em **Project Settings → Realtime → Realtime settings**, **desative _Allow public access_**. Os canais de edição são privados e protegidos por RLS (`realtime.messages`); com o acesso público ligado, alguém com a chave publicável poderia entrar em canais públicos de mesmo nome.
 5. **Authentication → URL Configuration**:
    - *Site URL*: a URL do app na Vercel (ex.: `https://anotai.vercel.app`).
@@ -52,7 +52,8 @@ npm run dev
 ```
 src/
   app/            rotas (auth, app, convite, callback)
-  components/     ui/ (design system), layout/, auth/, settings/, library/, editor/
+  components/     ui/ (design system), layout/, auth/, settings/, library/, editor/,
+                  tasks/, calendar/, focus/, dashboard/
   lib/
     supabase/     clientes browser/server e middleware de sessão
     data/         camada de acesso a dados (server)
@@ -60,6 +61,8 @@ src/
     collab/       provider Yjs sobre Supabase (+ testes)
     realtime.ts   canais postgres_changes com nome único
     position.ts   ordenação fracionária (arrastar e soltar)
+    time.ts       fusos e datas civis (sem dependências)
+    tasks/        regras do quadro (mover, filtros) · calendar/ layout e formulário · focus/ cronômetro
 supabase/
   migrations/     SQL versionado
   tests/          testes de RLS
@@ -107,6 +110,43 @@ Limitações conhecidas:
 - Notificações não têm preferências por tipo ainda (Etapa de Configurações). A cada nova thread, **todos os outros membros** são avisados.
 - Se a anotação for alterada direto no banco ou por uma operação do servidor (ex.: a IA da Etapa 5), é preciso atualizar também o log Yjs (apagar `document_updates` do documento faz a próxima abertura recomeçar de `documents.content`).
 
+## Etapa 4 — Produtividade: situação
+
+**Tarefas (`/tarefas`)**
+- Quadro com as colunas *Caixa de entrada, A fazer, Em andamento, Em revisão, Concluído* (criadas por trigger em cada espaço) e visão em lista. Arrastar e soltar por mouse, toque (segurar ~¼ s) e teclado (espaço + setas), com anúncios em português; todo campo também pode ser alterado no diálogo da tarefa (inclusive a coluna).
+- Responsável (um por tarefa, sempre membro do espaço), prioridade, prazo, descrição, etiquetas, checklist, comentários, anexos (bucket `materials`) e vínculo com disciplina/aula (o curso é derivado por trigger).
+- Filtros: Todas · Minhas · Atrasadas · Concluídas, mais responsável, prioridade, prazo, disciplina, etiqueta e busca. Alterações dos dois lados aparecem ao vivo. Excluir é exclusão lógica (com confirmação).
+- Concluir (coluna *Concluído* ou o círculo do cartão) preenche `completed_at` **no banco**; o cliente não consegue forjá-lo.
+
+**Calendário (`/calendario`)**
+- Visões mês, semana, dia e lista (próximos / histórico, com cancelados). Tipos: chamada de estudo, sessão individual, revisão, prazo, aula e compromisso.
+- Datas guardadas em UTC; cada evento guarda também o fuso em que foi criado, e a recorrência (diária, semanal por dias da semana, mensal) respeita o horário de parede desse fuso — inclusive horário de verão. Exibição no fuso do perfil (padrão `America/Sao_Paulo`).
+- Toda a expansão de recorrência vive em **uma única função SQL** (`calendar_occurrences`); telas, conflitos e lembretes usam a mesma.
+- Conflito de horário: aviso (não bloqueia) quando um convidado já tem algo no horário.
+- Cancelar o evento, cancelar só uma ocorrência (e restaurá-la), reativar, editar a série, observações e exclusão lógica. Participantes recebem notificação de convite, mudança e cancelamento.
+- **O campo "Link da chamada" guarda um link externo** (Meet, Zoom…). O AnotAI não cria sala de vídeo e a interface diz isso.
+- Dashboard: *Próximas chamadas de estudo* e *Tarefas pendentes* com dados reais.
+
+**Modo concentração (`/foco`)**
+- Temporizador ou cronômetro, meta da sessão, aula/disciplina e materiais ao lado (PDF, imagem e vídeo abrem na própria tela), anotações rápidas, pausa, tela cheia e tempo contado por relógio (não por contador), então aba em segundo plano não desvia. Recarregar a página retoma a sessão (o estado fica no `localStorage` do navegador).
+- Ao finalizar: resumo, e opção de salvar as anotações rápidas como anotação na aula/disciplina. Sessões com menos de 1 minuto não são registradas. Sessões são **individuais** (RLS por usuário) e a duração gravada nunca excede o tempo decorrido (constraint no banco). A meta diária vem das configurações do perfil.
+
+**Lembretes**
+- Eventos (10 min, 30 min, 1 h, 1 dia antes) e prazos de tarefas (vence amanhã / hoje / atrasada) viram notificações **dentro do app**. Enquanto o app está aberto, ele aciona `process_my_reminders()` a cada 2 min. Sem duplicar: o controle fica em `reminder_log`.
+- **Para receber lembretes com o app fechado**, agende a função no banco (Database → Extensions → habilite `pg_cron`) e rode uma vez no SQL Editor:
+  ```sql
+  select cron.schedule('anotai-reminders', '* * * * *', $$select public._process_reminders()$$);
+  ```
+  Não há push do navegador nem e-mail (nenhum serviço externo é necessário).
+
+**Limitações conhecidas (decisões desta etapa)**
+- Recorrência mensal no dia 29–31 **pula** os meses que não têm o dia (como o Google Agenda). Editar uma única ocorrência não existe: edita-se a série, ou cancela-se só aquela data.
+- Eventos têm no máximo 24 h se forem recorrentes e não atravessam a meia-noite pelo formulário (início e término no mesmo dia).
+- Cada tarefa tem um único responsável. Colunas do Kanban podem ser renomeadas/reordenadas no banco, mas ainda não há tela para isso, nem para apagar etiquetas.
+- Pedir à IA para organizar tarefas e eventos é a Etapa 5; as operações estruturadas já existem (`save_calendar_event`, inserts/updates sob RLS) para ela reutilizar com prévia e desfazer.
+- A sessão de foco em andamento fica só no navegador; se o armazenamento do navegador for limpo antes de finalizar, ela se perde.
+- Convites para o calendário não têm "aceitar/recusar".
+
 ## Próximas etapas
 
-4 Kanban e calendário · 5 IA (Gemini free tier) · 6 Ofensiva · 7 Refinamento.
+5 IA (Gemini free tier) · 6 Ofensiva · 7 Refinamento.

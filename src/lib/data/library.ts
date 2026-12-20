@@ -7,7 +7,7 @@ import type {
 const PAGE = 1000; // limite padrão de linhas por requisição do PostgREST
 
 /** Busca todas as linhas de uma consulta, paginando para não esbarrar no limite do PostgREST. */
-async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null }>): Promise<T[]> {
+export async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null }>): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data } = await build(from, from + PAGE - 1);
