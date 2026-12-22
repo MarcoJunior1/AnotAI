@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
+import { buttonVariants } from "@/components/ui/button";
 import { Breadcrumbs } from "@/components/library/breadcrumbs";
 import { DeleteButton } from "@/components/library/delete-button";
 import { DisciplineDialog } from "@/components/library/discipline-dialog";
@@ -51,6 +54,7 @@ export default async function DisciplinePage({ params }: { params: Promise<{ id:
             {discipline.description && <p className="max-w-prose text-muted-foreground">{discipline.description}</p>}
           </div>
           <div className="flex gap-2">
+            <Link href={`/biblioteca/disciplinas/${id}/tutor`} className={buttonVariants({ variant: "soft" })}><Sparkles /> Tutor de IA</Link>
             <DisciplineDialog workspaceId={ws} discipline={discipline} courses={tree.courses} />
             <DeleteButton
               table="disciplines" id={id} name={discipline.title}

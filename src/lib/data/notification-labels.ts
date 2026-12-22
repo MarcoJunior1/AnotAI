@@ -57,6 +57,8 @@ export function describeNotification(n: NotificationItem, actor: string): Notifi
       const lead = m >= 1440 ? "amanhã" : m >= 60 ? `em ${Math.round(m / 60)} h` : `em ${m} min`;
       return { title: `${q(d.title)} começa ${lead}`, detail: when(d.starts_at), href: eventHref(n) };
     }
+    case "ai.action_applied":
+      return { title: `${actor} aplicou uma organização da IA`, detail: str(d.summary), href: "/organizador" };
     case "member.joined":
       return { title: `${actor} entrou no espaço`, detail: null, href: "/configuracoes#membros" };
     default:

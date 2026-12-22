@@ -2,7 +2,7 @@
 
 Plataforma web privada de estudos colaborativos: cursos, anotações conectadas, tarefas, calendário e um tutor de IA por disciplina.
 
-> **Estado atual: Etapas 1, 3 e 4 concluídas · Etapa 2 (Biblioteca) com pendências listadas abaixo.**
+> **Estado atual: Etapas 1, 3, 4 e 5 concluídas · Etapa 2 (Biblioteca) com pendências listadas abaixo.**
 
 ## Stack
 
@@ -13,9 +13,9 @@ Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS · Supabase (A
 ### 1. Banco de dados (Supabase)
 
 1. Abra o projeto no painel do Supabase → **SQL Editor**.
-2. Execute `supabase/migrations/20261219000100_foundation.sql` e, em seguida, `supabase/migrations/20261219000200_table_grants.sql` (a segunda é idempotente) depois `supabase/migrations/20261219000300_library.sql` (Etapa 2: biblioteca, documentos, materiais e bucket `materials`) depois `supabase/migrations/20261219000400_collaboration.sql` (Etapa 3: edição simultânea, versões, comentários, notificações e canais Realtime privados) e, por fim, `supabase/migrations/20261219000500_productivity.sql` (Etapa 4: Kanban, calendário, sessões de foco e lembretes).
+2. Execute `supabase/migrations/20261219000100_foundation.sql` e, em seguida, `supabase/migrations/20261219000200_table_grants.sql` (a segunda é idempotente) depois `supabase/migrations/20261219000300_library.sql` (Etapa 2: biblioteca, documentos, materiais e bucket `materials`) depois `supabase/migrations/20261219000400_collaboration.sql` (Etapa 3: edição simultânea, versões, comentários, notificações e canais Realtime privados) depois `supabase/migrations/20261219000500_productivity.sql` (Etapa 4: Kanban, calendário, sessões de foco e lembretes) e, por fim, `supabase/migrations/20261219000600_ai.sql` (Etapa 5: pgvector, tutor, questionários, flashcards e organizador com histórico).
    (Alternativa com a CLI: `supabase link --project-ref cgxzjmppihmvcgbeqftc` e `supabase db push`.)
-3. Execute `supabase/tests/rls_foundation.sql`, `rls_library.sql`, `rls_collab.sql` e `rls_productivity.sql` — devem terminar com *"RLS da Etapa 1/2/3/4: todas as verificações passaram"*. (Ambos rodam em transação com ROLLBACK.)
+3. Execute `supabase/tests/rls_foundation.sql`, `rls_library.sql`, `rls_collab.sql`, `rls_productivity.sql` e `rls_ai.sql` — devem terminar com *"RLS da Etapa 1/2/3/4/5: todas as verificações passaram"*. (Ambos rodam em transação com ROLLBACK.)
 4. **Realtime (obrigatório para a Etapa 3)**: em **Project Settings → Realtime → Realtime settings**, **desative _Allow public access_**. Os canais de edição são privados e protegidos por RLS (`realtime.messages`); com o acesso público ligado, alguém com a chave publicável poderia entrar em canais públicos de mesmo nome.
 5. **Authentication → URL Configuration**:
    - *Site URL*: a URL do app na Vercel (ex.: `https://anotai.vercel.app`).
@@ -31,8 +31,11 @@ Copie `.env.example` para `.env.local` e preencha. Na Vercel (**Settings → Env
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://cgxzjmppihmvcgbeqftc.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | chave `sb_publishable_...` |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do app |
+| `GEMINI_API_KEY` | chave do [Google AI Studio](https://aistudio.google.com/apikey) (**só servidor**; sem `NEXT_PUBLIC_`) |
+| `GEMINI_MODEL` *(opcional)* | modelo de texto; padrão `gemini-2.5-flash` |
+| `GEMINI_EMBEDDING_MODEL` *(opcional)* | padrão `gemini-embedding-001` (768 dimensões) |
 
-Chaves privadas (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`) só serão necessárias na Etapa 5 e **nunca** devem ir para o frontend ou para o Git.
+`GEMINI_API_KEY` é uma chave privada: **nunca** vai para o frontend ou para o Git. A `SUPABASE_SECRET_KEY` **não é necessária**: toda a IA roda com a sessão da própria pessoa, então a RLS vale também para ela.
 
 ### 3. Rodar localmente
 
@@ -143,10 +146,27 @@ Limitações conhecidas:
 - Recorrência mensal no dia 29–31 **pula** os meses que não têm o dia (como o Google Agenda). Editar uma única ocorrência não existe: edita-se a série, ou cancela-se só aquela data.
 - Eventos têm no máximo 24 h se forem recorrentes e não atravessam a meia-noite pelo formulário (início e término no mesmo dia).
 - Cada tarefa tem um único responsável. Colunas do Kanban podem ser renomeadas/reordenadas no banco, mas ainda não há tela para isso, nem para apagar etiquetas.
-- Pedir à IA para organizar tarefas e eventos é a Etapa 5; as operações estruturadas já existem (`save_calendar_event`, inserts/updates sob RLS) para ela reutilizar com prévia e desfazer.
+- A IA organiza tarefas e eventos pelo Organizador IA (Etapa 5), com prévia, confirmação e desfazer.
 - A sessão de foco em andamento fica só no navegador; se o armazenamento do navegador for limpo antes de finalizar, ela se perde.
 - Convites para o calendário não têm "aceitar/recusar".
 
+## Etapa 5 — Inteligência artificial: situação
+
+Guia completo em **[docs/ia.md](docs/ia.md)** (arquitetura, segurança, limites e o que depende de configuração).
+
+- **Tutor por disciplina** (`/biblioteca/disciplinas/[id]/tutor`): RAG com busca híbrida (vetor + palavra-chave), isolamento por disciplina feito no banco, respostas com fontes clicáveis (anotação, PDF na página citada), modo **Biblioteca** (padrão) e modo **Pesquisa externa** (explícito, com a parte externa separada e identificada).
+- **Fontes**: anotações, PDF (texto por página), Word (.docx), texto/Markdown/CSV, links públicos (com proteção contra SSRF) e transcrições coladas de vídeos. Indexação incremental e retomável; o status de cada fonte é visível.
+- **Questionários, flashcards (repetição espaçada) e relatório individual**, com estimativas de aprendizagem privadas por pessoa.
+- **Organizador IA** (`/organizador`): pedido em linguagem natural → prévia → confirmação → execução atômica no banco → histórico com **desfazer**. Lista fechada de operações; nada é excluído definitivamente.
+- **Limites diários de uso** por pessoa e função, logs estruturados e erros em português.
+
+**Limitações conhecidas (decisões desta etapa)**
+- PDFs escaneados e imagens **não** são lidos (sem OCR); aparecem como "não suportado".
+- A IA não edita o texto de anotações existentes (a edição simultânea é a fonte da verdade); ela cria anotações novas, move e organiza.
+- Para vídeos do YouTube a IA só estuda a transcrição que alguém colar; não há raspagem de legendas.
+- As respostas certas dos questionários chegam ao navegador (a nota é calculada no banco, mas quem inspecionar a rede vê o gabarito). É um app cooperativo, não uma prova.
+- A citação de anotações abre o documento, não rola até o parágrafo exato; PDFs abrem na página citada.
+
 ## Próximas etapas
 
-5 IA (Gemini free tier) · 6 Ofensiva · 7 Refinamento.
+6 Ofensiva · 7 Refinamento.

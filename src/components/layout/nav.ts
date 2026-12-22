@@ -1,4 +1,4 @@
-import { Activity, Bell, CalendarDays, Home, Library, ListChecks, Settings, Timer, type LucideIcon } from "lucide-react";
+import { Activity, Bell, Sparkles, CalendarDays, Home, Library, ListChecks, Settings, Timer, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string; label: string; shortLabel?: string; icon: LucideIcon; badge?: "notifications";
@@ -12,6 +12,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/biblioteca", label: "Biblioteca", icon: Library, primary: true },
   { href: "/tarefas", label: "Tarefas", icon: ListChecks, primary: true },
   { href: "/calendario", label: "Calendário", shortLabel: "Agenda", icon: CalendarDays, primary: true },
+  { href: "/organizador", label: "Organizador IA", shortLabel: "IA", icon: Sparkles },
   { href: "/foco", label: "Modo concentração", shortLabel: "Foco", icon: Timer },
   { href: "/atividade", label: "Atividade", shortLabel: "Atividade", icon: Activity },
   { href: "/notificacoes", label: "Notificações", shortLabel: "Avisos", icon: Bell, badge: "notifications" },

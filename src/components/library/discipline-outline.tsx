@@ -49,6 +49,15 @@ export function DisciplineOutline({ workspaceId, userId, disciplineId, units, le
               <header className="flex items-center gap-1 border-b px-2 py-2">
                 {unitHandle}
                 <InlineTitle table="units" id={unit.id} value={unit.title} className="flex-1 font-display font-semibold" />
+                {unitLessons.length > 0 && done === unitLessons.length && (
+                  <Link
+                    href={`/biblioteca/disciplinas/${disciplineId}/tutor?aba=questionarios&unidade=${unit.id}`}
+                    className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20 dark:text-secondary"
+                    title="Avaliação opcional gerada a partir do material desta unidade"
+                  >
+                    Unidade concluída · avaliar
+                  </Link>
+                )}
                 <span className="shrink-0 px-2 text-xs text-muted-foreground">{done}/{unitLessons.length}</span>
                 <DeleteButton
                   table="units" id={unit.id} name={unit.title} iconOnly label="Excluir unidade"

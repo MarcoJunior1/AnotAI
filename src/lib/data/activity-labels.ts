@@ -37,6 +37,8 @@ const LABELS: Record<string, (meta: Record<string, unknown>) => string> = {
   "event.cancelled": (m) => `cancelou ${q(m.title)}`,
   "event.occurrence_cancelled": (m) => `cancelou uma ocorrência de ${q(m.title)}`,
   "comment.reopened": (m) => `reabriu um comentário em ${q(m.title)}`,
+  "ai.action_applied": (m) => `aplicou uma organização da IA${m.summary ? `: ${String(m.summary)}` : ""}`,
+  "ai.action_undone": (m) => `desfez uma organização da IA${m.summary ? `: ${String(m.summary)}` : ""}`,
 };
 
 function q(title: unknown) {
@@ -59,6 +61,7 @@ export function activityHref(a: { action: string; entity_type: string; entity_id
     case "lesson": return id ? `/biblioteca/aulas/${id}` : null;
     case "task": return id ? `/tarefas?tarefa=${id}` : null;
     case "event": return id ? `/calendario?evento=${id}` : null;
+    case "ai_action": return "/organizador";
     default: return null;
   }
 }
@@ -71,6 +74,7 @@ export const ACTIVITY_GROUPS = {
   materials: { label: "Materiais", types: ["material"] },
   tasks: { label: "Tarefas", types: ["task"] },
   events: { label: "Calendário", types: ["event"] },
+  ai: { label: "IA", types: ["ai_action"] },
   members: { label: "Membros", types: ["workspace"] },
 } as const;
 export type ActivityGroup = keyof typeof ACTIVITY_GROUPS;

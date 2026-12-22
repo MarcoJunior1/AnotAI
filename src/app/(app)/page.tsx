@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Activity, BookOpen, Compass, GraduationCap, NotebookPen, Users } from "lucide-react";
+import { Activity, BookOpen, Compass, GraduationCap, NotebookPen, Sparkles, Users } from "lucide-react";
 import { AgendaAndTasks } from "@/components/dashboard/agenda-and-tasks";
 import { LiveActivity } from "@/components/activity/live-activity";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { getFlashcardsDue } from "@/lib/data/ai";
 import { getUpcoming } from "@/lib/data/calendar";
 import { getMyOpenTasks, getOpenTaskCounts } from "@/lib/data/tasks";
 import { todayIn } from "@/lib/time";
@@ -29,7 +30,7 @@ export default async function DashboardPage() {
   const [user, profile, active] = await Promise.all([getCurrentUser(), getProfile(), getActiveWorkspace()]);
   if (!user || !profile || !active) return null;
   const ws = active.workspace.id;
-  const [members, activity, tree, recentDocs, calls, myTasks, counts] = await Promise.all([
+  const [members, activity, tree, recentDocs, calls, myTasks, counts, due] = await Promise.all([
     getMembers(active.workspace.id),
     getRecentActivity(active.workspace.id),
     getLibraryTree(active.workspace.id, user.id),
@@ -37,6 +38,7 @@ export default async function DashboardPage() {
     getUpcoming(ws, { days: 30, limit: 4, types: ["study_call"], participantId: user.id }),
     getMyOpenTasks(ws, user.id, 5),
     getOpenTaskCounts(ws, user.id, todayIn(profile.timezone)),
+    getFlashcardsDue(ws),
   ]);
   const inProgress = tree.courses.filter((c) => c.status === "in_progress");
 
@@ -87,6 +89,29 @@ export default async function DashboardPage() {
         calls={calls} tasks={myTasks} overdue={counts.overdue} openCount={counts.open} timezone={profile.timezone}
         members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Alguém", avatarUrl: m.profile?.avatar_url ?? null }))}
       />
+
+      <section aria-labelledby="ia" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="ia" className="flex items-center gap-2 text-lg font-semibold">
+            <Sparkles className="size-5 text-primary dark:text-secondary" /> Estudar com IA
+          </h2>
+          <Link href="/organizador" className="text-sm text-primary underline-offset-4 hover:underline dark:text-secondary">Organizador IA</Link>
+        </div>
+        {tree.disciplines.length ? (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {tree.disciplines.slice(0, 4).map((d) => (
+              <li key={d.id}>
+                <Link href={`/biblioteca/disciplinas/${d.id}/tutor`} className="block rounded-lg border p-3 transition-colors hover:border-primary/50">
+                  <span className="block truncate text-sm font-medium">Tutor de {d.title}</span>
+                  <span className="block text-xs text-muted-foreground">{due.byDiscipline[d.id] ? `${due.byDiscipline[d.id]} ${due.byDiscipline[d.id] === 1 ? "cartão" : "cartões"} para revisar` : "Perguntar ao material"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Crie uma disciplina na Biblioteca para ter um tutor de IA dedicado a ela.</p>
+        )}
+      </section>
 
       {(inProgress.length > 0 || recentDocs.length > 0) && (
         <div className="grid gap-8 lg:grid-cols-2">
