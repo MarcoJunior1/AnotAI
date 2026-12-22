@@ -21,7 +21,9 @@ export function friendlyAiError(e: unknown): string {
       case "auth": return "A chave da IA foi recusada pelo provedor. Verifique GEMINI_API_KEY.";
       case "blocked": return "O provedor de IA recusou este pedido por política de segurança. Reformule a pergunta.";
       case "unavailable": return "O serviço de IA está indisponível no momento. Tente novamente em instantes.";
-      default: return "Não foi possível falar com o serviço de IA. Tente novamente.";
+      case "bad_request":
+        return `O provedor de IA recusou o pedido (HTTP ${e.status}). Quase sempre é o nome do modelo: confira GEMINI_MODEL e GEMINI_EMBEDDING_MODEL (modelos atuais: ${AI_CONFIG.chatModel} / ${AI_CONFIG.embeddingModel}).`;
+      default: return `Não foi possível falar com o serviço de IA${e.status ? ` (HTTP ${e.status})` : ""}. Tente novamente.`;
     }
   }
   return "Algo deu errado ao usar a IA. Tente novamente.";
@@ -77,7 +79,7 @@ async function request(path: string, body: unknown, opts: { timeoutMs?: number; 
     try { payload = await res.json(); } catch { /* corpo vazio */ }
     const kind = classify(res.status);
     const retryAfter = parseRetryDelayMs(payload);
-    logAi("gemini.error", { status: res.status, kind, retryAfterMs: retryAfter });
+    logAi("gemini.error", { status: res.status, kind, retryAfterMs: retryAfter, reason: (payload as { error?: { status?: string; message?: string } } | null)?.error?.status, detail: String((payload as { error?: { message?: string } } | null)?.error?.message ?? "").slice(0, 200) });
     const transient = kind === "unavailable" || (kind === "rate_limit" && (retryAfter ?? 0) > 0 && (retryAfter ?? 0) <= 6000);
     if (transient && attempt < retries) { await sleep(retryAfter ?? 800 * (attempt + 1)); continue; }
     throw new GeminiError(`Gemini respondeu ${res.status}`, kind, res.status, retryAfter);
